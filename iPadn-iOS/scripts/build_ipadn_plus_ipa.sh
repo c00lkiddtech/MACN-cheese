@@ -57,17 +57,18 @@ PY
 }
 trap restore_strings EXIT
 
-xcodebuild -project iPadn.xcodeproj -scheme iPadn -configuration Release \
+# Build only the main iPadn target (skip the Live Activity extension).
+# Avoid -derivedDataPath here: Xcode 26 requires -scheme with that flag,
+# and a shared PRODUCT_NAME would make both targets write the same .app.
+xcodebuild -project iPadn.xcodeproj -target iPadn -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' \
-  -derivedDataPath "$DERIVED" \
+  SYMROOT="$DERIVED/Build/Products" \
+  OBJROOT="$DERIVED/Build/Intermediates.noindex" \
   -skipPackagePluginValidation \
   CODE_SIGNING_ALLOWED=NO \
   CODE_SIGN_IDENTITY= \
   CODE_SIGNING_REQUIRED=NO \
   DEVELOPMENT_TEAM= \
-  PRODUCT_BUNDLE_IDENTIFIER=com.oblivion.ipadn-plus \
-  PRODUCT_NAME=IPADNPlus \
-  WRAPPER_NAME=IPADNPlus.app \
   MARKETING_VERSION="$MARKETING_VERSION" \
   CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" \
   OTHER_SWIFT_FLAGS='$(inherited) -DIPADN_PLUS' \
