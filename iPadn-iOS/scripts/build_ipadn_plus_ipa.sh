@@ -57,7 +57,7 @@ PY
 }
 trap restore_strings EXIT
 
-xcodebuild -project iPadn.xcodeproj -target iPadn -configuration Release \
+xcodebuild -project iPadn.xcodeproj -scheme iPadn -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' \
   -derivedDataPath "$DERIVED" \
   -skipPackagePluginValidation \
