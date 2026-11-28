@@ -34,10 +34,11 @@ struct TranslateButton: View {
                 Label("显示原文", systemImage: "character.bubble")
             }
             .accessibilityIdentifier("translation.original")
-        } else if #available(iOS 18.0, *), store.settings.directTranslation {
-            DirectTranslationButton(text: text, translation: $translation)
-        } else if MacPort.isMac {
-            // MACN-cheese: the translation popover isn't available in Mac Catalyst.
+        } else if #available(iOS 18.0, *), store.settings.directTranslation || MacPort.isMac {
+            // MACN-cheese: the translation popover isn't available in Mac Catalyst,
+            // so the Mac build uses the in-place translator (iOS 18+ API, always
+            // present on macOS 26). DirectTranslationButton is also used when the
+            // user turns on in-place translation on iOS 18+.
             DirectTranslationButton(text: text, translation: $translation)
         } else if #available(iOS 17.4, *) {
             #if !targetEnvironment(macCatalyst)

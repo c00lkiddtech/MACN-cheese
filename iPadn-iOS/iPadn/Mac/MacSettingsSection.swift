@@ -13,8 +13,10 @@ struct MacSaveFolderSection: View {
                 Text(folder.path.replacingOccurrences(of: NSHomeDirectory(), with: "~"))
                     .lineLimit(1).truncationMode(.middle).foregroundStyle(.secondary)
             }
-            Toggle("Copy finished downloads to this folder", isOn: $autoSave)
-                .onChange(of: autoSave) { _, on in MacPort.autoSave = on }
+            Toggle("Copy finished downloads to this folder", isOn: Binding(
+                get: { autoSave },
+                set: { autoSave = $0; MacPort.autoSave = $0 }
+            ))
             HStack {
                 Button("Change Folder…") { picking = true }
                 Button("Show in Finder") { MacPort.openFolder() }
