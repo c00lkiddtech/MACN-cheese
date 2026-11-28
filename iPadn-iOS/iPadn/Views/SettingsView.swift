@@ -66,7 +66,7 @@ struct SettingsView: View {
                 pageLink(.appearance, "paintbrush", "settings.page.appearance")
                 pageLink(.lock, "lock", "settings.page.lock")
                 pageLink(.sources, "clock.arrow.circlepath", "settings.page.sources")
-                if !MacPort.isMac {
+                if !MacPort.isDownloadOnly {
                 NavigationLink(value: AccountRoute.installation) { Label("安装设置", systemImage: "arrow.down.app") }
                     .accessibilityIdentifier("settings.installation")
                 }
@@ -75,6 +75,7 @@ struct SettingsView: View {
             }
             if page == .downloads {
             if MacPort.isMac { MacSaveFolderSection() }
+            if MacPort.isIPADNPlus { FilesSaveHintSection() }
             Section {
                 Stepper("同时下载：\(store.settings.maxConcurrentDownloads)", value: $store.settings.maxConcurrentDownloads, in: 1...6)
                 Stepper("等待任务上限：\(store.settings.maxQueuedDownloads)", value: $store.settings.maxQueuedDownloads, in: 1...100)
@@ -85,7 +86,7 @@ struct SettingsView: View {
                     }
                 Toggle("仅使用 Wi‑Fi 下载", isOn: $store.settings.wifiOnlyDownloads)
                     .accessibilityIdentifier("settings.wifi-only")
-                if !MacPort.isMac {
+                if !MacPort.isDownloadOnly {
                 Toggle(isOn: $store.settings.autoInstall) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("下载完成后自动安装")

@@ -382,7 +382,7 @@ struct DownloadJob: Codable, Identifiable {
     /// Excludes macOS packages and Apple TV (tvOS) IPAs.
     var canInstallOnCurrentDevice: Bool {
         // MACN-cheese: nothing installs on the Mac; files are saved to a folder instead.
-        !MacPort.isMac && rawFormat == nil && platformLabel != "tvOS"
+        !MacPort.isDownloadOnly && rawFormat == nil && platformLabel != "tvOS"
     }
 }
 

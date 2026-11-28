@@ -1,31 +1,54 @@
-// MACN-cheese: helpers for the macOS (Mac Catalyst) build.
-// On the Mac nothing gets installed: finished downloads are copied into a
-// folder the user picks (Settings › Mac › Save Folder), default
-// ~/Desktop, and can be revealed in Finder.
+// Shared helpers for the macOS (MACN-cheese) and iOS (IPADN+) builds.
+// Both are download-only: nothing is installed. The Mac copies finished
+// files to a user-picked folder (default ~/Desktop). IPADN+ saves them
+// into the app's Documents folder, which appears in the Files app.
 import Foundation
 import UIKit
 
 enum MacPort {
-    #if targetEnvironment(macCatalyst)
+    #if IPADN_PLUS
+    static let appName = "IPADN+"
+    static let isMac = false
+    static let isIPADNPlus = true
+    #elseif targetEnvironment(macCatalyst)
     static let appName = "MACN-cheese"
     static let isMac = true
+    static let isIPADNPlus = false
     #else
     static let appName = "iPadn"
     static let isMac = false
+    static let isIPADNPlus = false
     #endif
 
-    static let noInstallMessage = "MACN-cheese doesn't install apps. The file was saved to your Desktop instead."
+    /// MACN-cheese and IPADN+ never install apps (no itms-services / OTA / native install).
+    static let isDownloadOnly = isMac || isIPADNPlus
+
+    static var noInstallMessage: String {
+        if isIPADNPlus {
+            return "IPADN+ doesn't install apps. The file was saved to Files."
+        }
+        if isMac {
+            return "MACN-cheese doesn't install apps. The file was saved to your Desktop instead."
+        }
+        return "This build doesn't install apps."
+    }
+
     private static let folderKey = "macnExportFolder"
     private static let autoSaveKey = "macnAutoSave"
 
     static var defaultFolder: URL {
-        // Finished .ipa / .apk files go straight to the Desktop by default.
-        FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
+        if isIPADNPlus {
+            return FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+                ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Documents", isDirectory: true)
+        }
+        // Finished .ipa / .apk files go straight to the Desktop by default on the Mac.
+        return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Desktop", isDirectory: true)
     }
 
     static var exportFolder: URL {
         get {
+            if isIPADNPlus { return defaultFolder }
             if let path = UserDefaults.standard.string(forKey: folderKey), !path.isEmpty {
                 return URL(fileURLWithPath: path, isDirectory: true)
             }
@@ -66,13 +89,15 @@ enum MacPort {
         return x == y
     }
 
-    /// Finder window with the file selected (AppKit's NSWorkspace, reached
-    /// through the Objective-C runtime because Catalyst doesn't expose it).
+    /// Finder window with the file selected on the Mac; on IPADN+ this
+    /// opens the Files / share sheet for the saved copy.
     static func reveal(_ url: URL) {
-        if let cls = NSClassFromString("NSWorkspace") as? NSObject.Type,
-           let ws = cls.value(forKey: "sharedWorkspace") as? NSObject {
-            let sel = NSSelectorFromString("activateFileViewerSelectingURLs:")
-            if ws.responds(to: sel) { ws.perform(sel, with: [url]); return }
+        if isMac {
+            if let cls = NSClassFromString("NSWorkspace") as? NSObject.Type,
+               let ws = cls.value(forKey: "sharedWorkspace") as? NSObject {
+                let sel = NSSelectorFromString("activateFileViewerSelectingURLs:")
+                if ws.responds(to: sel) { ws.perform(sel, with: [url]); return }
+            }
         }
         UIApplication.shared.open(url.deletingLastPathComponent())
     }
@@ -82,7 +107,7 @@ enum MacPort {
         UIApplication.shared.open(exportFolder)
     }
 
-    /// Saves a finished download (named "App Version.ipa") and shows it in Finder.
+    /// Saves a finished download and shows it in Finder (Mac) or Files (iOS).
     @MainActor
     static func saveAndReveal(_ job: DownloadJob, manager: DownloadManager) throws {
         guard let file = manager.fileURL(job) else { return }
@@ -92,7 +117,7 @@ enum MacPort {
 
     @MainActor
     static func autoSaveFinished(_ job: DownloadJob, manager: DownloadManager) {
-        guard isMac, autoSave, let file = manager.fileURL(job) else { return }
+        guard isDownloadOnly, autoSave, let file = manager.fileURL(job) else { return }
         let named = manager.exportURL(job) ?? file
         _ = try? save(file, as: named.deletingPathExtension().lastPathComponent)
     }

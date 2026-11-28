@@ -56,7 +56,7 @@ enum AppNameCatalog {
         configuration.timeoutIntervalForResource = 15
         let session = URLSession(configuration: configuration)
         defer { session.invalidateAndCancel() }
-        let url = URL(string: MacPort.isMac
+        let url = URL(string: MacPort.isDownloadOnly
             ? "https://raw.githubusercontent.com/c00lkiddtech/MACN-cheese/main/iPadn-iOS/iPadn/Resources/app-name-directory.json"
             : "https://raw.githubusercontent.com/mengangs/ipadn/main/iPadn-iOS/iPadn/Resources/app-name-directory.json")!
         let (data, response) = try await session.data(from: url)

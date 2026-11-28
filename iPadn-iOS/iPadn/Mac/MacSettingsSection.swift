@@ -36,3 +36,14 @@ struct MacSaveFolderSection: View {
         }
     }
 }
+
+
+struct FilesSaveHintSection: View {
+    var body: some View {
+        Section {
+            Text("Finished files are saved to Files › On My iPhone › IPADN+. IPADN+ never installs apps.")
+        } header: {
+            Text("Save folder")
+        }
+    }
+}

@@ -751,7 +751,7 @@ struct DownloadsView: View {
                                                 Button("解密 IPA", systemImage: "lock.open") { startDecrypt(job) }
                                             }
                                         }
-                                        if MacPort.isMac, manager.fileURL(job) != nil {
+                                        if MacPort.isDownloadOnly, manager.fileURL(job) != nil {
                                             Button("Show in Finder", systemImage: "folder") {
                                                 perform { try await MacPort.saveAndReveal(job, manager: manager) }
                                             }
@@ -1357,7 +1357,7 @@ struct DownloadsView: View {
             } else {
                 manager.resume(job.id)
             }
-        case .completed where MacPort.isMac:
+        case .completed where MacPort.isDownloadOnly:
             perform { try await MacPort.saveAndReveal(job, manager: manager) }
         case .completed:
             if job.rawFormat != nil, let file = manager.exportURL(job) {
@@ -1587,8 +1587,8 @@ struct DownloadTaskRow: View {
             return .capsule(title: "重试", filled: false, enabled: true)
         case .completed where celebrating:
             return .completedCheck
-        case .completed where MacPort.isMac:
-            return .capsule(title: "Show in Finder", filled: true, enabled: true)
+        case .completed where MacPort.isDownloadOnly:
+            return .capsule(title: MacPort.isMac ? "Show in Finder" : "Show in Files", filled: true, enabled: true)
         case .completed:
             return job.canInstallOnCurrentDevice ? .capsule(title: "安装", filled: true, enabled: true) : nil
         }
@@ -1604,7 +1604,7 @@ struct DownloadTaskRow: View {
         case .paused: return AppText.text("继续")
         case .failed: return AppText.text("重试")
         case .completed where celebrating: return AppText.text("下载完成")
-        case .completed where MacPort.isMac: return "Show in Finder"
+        case .completed where MacPort.isDownloadOnly: return MacPort.isMac ? "Show in Finder" : "Show in Files"
         case .completed: return AppText.text("安装")
         }
     }

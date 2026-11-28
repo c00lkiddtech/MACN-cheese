@@ -4,7 +4,7 @@
 
 It's built from iPadn's SwiftUI source as a Mac Catalyst app (Apple Silicon, macOS 26 or later). This is the same app, adapted for the Mac. It isn't a wrapper and doesn't use an iOS emulator.
 
-This repository is also the home of **WINN** (Windows) and **LINCE** (Linux), a shared Tauri 2 companion in [`desktop/`](desktop/).
+This repository is also the home of **WINN** (Windows) and **LINCE** (Linux), a shared Tauri 2 companion in [`desktop/`](desktop/), and **IPADN+**, an iOS / iPadOS build of the same Swift app.
 
 > MACN-cheese is an unofficial port and isn't affiliated with iPadn or Apple. Credit for the app goes to mengangs and the iPadn contributors. Licensed GPL-2.0, same as upstream (see [LICENSE](LICENSE)). The original READMEs are kept in [`docs/UPSTREAM_README_EN.md`](docs/UPSTREAM_README_EN.md) and [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md).
 
@@ -15,7 +15,7 @@ This repository is also the home of **WINN** (Windows) and **LINCE** (Linux), a 
 | **MACN-cheese** | macOS (Apple Silicon, 26+) | Available | [Releases](https://github.com/c00lkiddtech/MACN-cheese/releases) (`MACN-cheese-*-macOS-arm64.zip`) |
 | **WINN** | Windows | Available | [Releases](https://github.com/c00lkiddtech/MACN-cheese/releases) (`WINN_*-x64-setup.exe`) |
 | **LINCE** | Linux | Available | [Releases](https://github.com/c00lkiddtech/MACN-cheese/releases) (`.deb` or `.AppImage`) |
-| **IPADN+** | iOS / iPadOS | Planned | — |
+| **IPADN+** | iOS / iPadOS | Available (unsigned IPA) | [Releases](https://github.com/c00lkiddtech/MACN-cheese/releases) (`IPADN+-*-unsigned.ipa`) |
 | **ANDN-** | Android | Planned | — |
 | **WEBN** | Web (GitHub Pages) | Planned | — |
 
@@ -38,6 +38,18 @@ xattr -dr com.apple.quarantine /Applications/MACN-cheese.app
 Grab the WINN installer or the LINCE `.deb` / `.AppImage` from the same [Releases](https://github.com/c00lkiddtech/MACN-cheese/releases) page. These builds are unsigned, so Windows SmartScreen may ask you to run anyway, and the AppImage may need `chmod +x`. Merging split Android packages needs a JRE or JDK.
 
 Source and build notes for WINN and LINCE are in [`desktop/README.md`](desktop/README.md).
+
+### iOS / iPadOS (IPADN+)
+
+Get `IPADN+-<version>-unsigned.ipa` from [Releases](https://github.com/c00lkiddtech/MACN-cheese/releases) and sideload it with [Feather](https://github.com/khcrysalis/Feather) or [SideStore](https://sidestore.io). The IPA is unsigned, so you'll sign it in the sideload tool with your own certificate.
+
+IPADN+ is a rebrand of this same iPadn-based app. It never installs apps (no itms-services, OTA, or native install). Finished `.ipa` files are saved to the Files app under On My iPhone / On My iPad › IPADN+. TestFlight is omitted (its closed AppleAuth module isn't in this tree). The Android tab is Mac-only here, because merging APKs needs Java. FairPlay / other DRM is never stripped.
+
+To rebuild the IPA on a machine with Xcode 26, or via GitHub Actions (`ipadn-plus.yml` on `macos-26`):
+
+```bash
+bash iPadn-iOS/scripts/build_ipadn_plus_ipa.sh
+```
 
 ## What works on the Mac
 
@@ -78,7 +90,7 @@ INSTALL=1 ./scripts/bundle.sh            # assembles, ad-hoc signs, installs ~/A
 Notes:
 - Builds use `MacOSX26.5.sdk` from the Command Line Tools. In the 27 SDK, `@State` is a macro whose compiler plugin ships only with Xcode.
 - `mac/scripts/xcstrings2strings.py` compiles the String Catalogs (all 11 languages) into `.strings`/`.stringsdict` without Xcode, and rebrands visible text.
-- Mac-specific code is in `iPadn-iOS/iPadn/Mac/`: an ActivityKit no-op shim, a login-keychain shim (ad-hoc builds can't use the data-protection keychain), save-folder handling and settings. Shared files are changed only behind `MacPort.isMac` or `#if targetEnvironment(macCatalyst)`, so the iOS build is unaffected.
+- Mac-specific code is in `iPadn-iOS/iPadn/Mac/`: an ActivityKit no-op shim, a login-keychain shim (ad-hoc builds can't use the data-protection keychain), save-folder handling and settings. Mac-only UI stays behind `MacPort.isMac` or `#if targetEnvironment(macCatalyst)`. IPADN+ is the same sources compiled with `-DIPADN_PLUS` (`MacPort.isIPADNPlus` / `MacPort.isDownloadOnly`), which forces download-only behavior and the IPADN+ name.
 
 ## Android (Google Play) downloads
 

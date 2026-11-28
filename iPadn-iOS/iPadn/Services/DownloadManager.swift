@@ -434,7 +434,7 @@ final class DownloadManager: NSObject, ObservableObject {
         #if canImport(TestFlightKit)
         TFTransfer.preferForegroundSession = compatibleDownloadMode || backgroundDownloadsUnavailable
         #endif
-        autoInstall = settings.autoInstall && !MacPort.isMac
+        autoInstall = settings.autoInstall && !MacPort.isDownloadOnly
         silentInstall = autoInstall && settings.usesNativeInstallation
         downloadLiveActivityEnabled = settings.downloadLiveActivity
         if !autoInstall {

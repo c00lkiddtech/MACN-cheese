@@ -47,7 +47,7 @@ struct PackageInstallationView: View {
     private var isLockedInSystemInstall: Bool { nativePhase?.isCancellable == false }
     private var canCancel: Bool { autoStartPending || busy || isNativeCancellable }
     var body: some View {
-        if MacPort.isMac {
+        if MacPort.isDownloadOnly {
             MacSaveOnlySheet(file: resolvedFileURL, name: manager.exportURL(job)?.deletingPathExtension().lastPathComponent)
         } else {
             installBody
@@ -421,7 +421,7 @@ private struct MacSaveOnlySheet: View {
                     } else if let failure {
                         Label { Text(verbatim: failure) } icon: { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange) }
                     } else { ProgressView() }
-                } footer: { Text(verbatim: "MACN-cheese doesn't install apps on the Mac. It only saves the file.") }
+                } footer: { Text(verbatim: "\(MacPort.appName) doesn't install apps. It only saves the file.") }
             }
             .navigationTitle(Text(verbatim: "Download"))
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button { dismiss() } label: { Text(verbatim: "Done") } } }
