@@ -2,19 +2,78 @@
 # Build an unsigned IPADN+ IPA for sideloading with Feather / SideStore.
 # Requires Xcode. Never signs, never decrypts, and does not compile
 # TestFlight's closed AppleAuth module (that source is not in this tree).
+#
+# Free Apple developer certificates can only sign a single App ID and
+# cannot install app extensions. This script therefore drops the Live
+# Activity / WidgetKit extension, strips live-activity Info.plist keys,
+# and keeps entitlements empty so Feather can resign the IPA.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 IOS="$ROOT/iPadn-iOS"
 DERIVED="${DERIVED_DATA_PATH:-$IOS/build/DerivedData-ipadnplus}"
-OUT="${IPA_OUTPUT:-$IOS/build/IPADN+-0.3.0-unsigned.ipa}"
-MARKETING_VERSION="${MARKETING_VERSION:-0.3.0}"
-CURRENT_PROJECT_VERSION="${CURRENT_PROJECT_VERSION:-3}"
+OUT="${IPA_OUTPUT:-$IOS/build/IPADN+-0.4.1-unsigned.ipa}"
+MARKETING_VERSION="${MARKETING_VERSION:-0.4.1}"
+CURRENT_PROJECT_VERSION="${CURRENT_PROJECT_VERSION:-41}"
 
 cd "$IOS"
 
 # Copy committed SAP runtime resources into the app tree (offline).
 python3 "$IOS/scripts/assemble_runtime.py"
+
+# Disconnect the Live Activity / widget extension from the iPadn target.
+# `-target iPadn` still builds target dependencies and the "Embed Foundation
+# Extensions" phase, which is why earlier IPAs still contained
+# PlugIns/iPadnLiveActivity.appex (bundle id app.local.iPadn.LiveActivity).
+python3 - <<'PY'
+from pathlib import Path
+p = Path("iPadn.xcodeproj/project.pbxproj")
+t = p.read_text()
+# Empty the Embed Foundation Extensions copy phase.
+old = t
+t = t.replace(
+    """		6D1D40D9616D7E90F1E634C7 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				29C296BFB12C7EC437BC3604,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};""",
+    """		6D1D40D9616D7E90F1E634C7 = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};""",
+)
+# Drop the Live Activity target dependency from the iPadn app target.
+t = t.replace(
+    """			dependencies = (
+				5F2AABE8DFB1638A4A4E9731,
+			);
+			name = iPadn;""",
+    """			dependencies = (
+			);
+			name = iPadn;""",
+)
+if t == old:
+    raise SystemExit("failed to detach iPadnLiveActivity from the iPadn target; pbxproj layout changed")
+# Require both replacements so a half-patched project cannot ship an appex.
+if "5F2AABE8DFB1638A4A4E9731,\n\t\t\t);\n\t\t\tname = iPadn;" in t:
+    raise SystemExit("Live Activity dependency is still attached to iPadn")
+if "29C296BFB12C7EC437BC3604,\n\t\t\t);\n\t\t\tname = \"Embed Foundation Extensions\";" in t:
+    raise SystemExit("Embed Foundation Extensions phase still lists the appex")
+p.write_text(t)
+print("detached iPadnLiveActivity from the iPadn target")
+PY
 
 # Fetch Swift package deps used by the iPadn scheme (ZIPFoundation, etc.).
 xcodebuild -resolvePackageDependencies -project iPadn.xcodeproj -scheme iPadn
@@ -57,9 +116,9 @@ PY
 }
 trap restore_strings EXIT
 
-# Build only the main iPadn target (skip the Live Activity extension).
-# Avoid -derivedDataPath here: Xcode 26 requires -scheme with that flag,
-# and a shared PRODUCT_NAME would make both targets write the same .app.
+# Do not pass PRODUCT_NAME / WRAPPER_NAME: a shared name would collide if an
+# extension target were ever built. Bundle id is safe now that the extension
+# is detached.
 xcodebuild -project iPadn.xcodeproj -target iPadn -configuration Release \
   -sdk iphoneos -destination 'generic/platform=iOS' \
   SYMROOT="$DERIVED/Build/Products" \
@@ -69,6 +128,8 @@ xcodebuild -project iPadn.xcodeproj -target iPadn -configuration Release \
   CODE_SIGN_IDENTITY= \
   CODE_SIGNING_REQUIRED=NO \
   DEVELOPMENT_TEAM= \
+  CODE_SIGN_ENTITLEMENTS= \
+  PRODUCT_BUNDLE_IDENTIFIER=com.oblivion.ipadn-plus \
   MARKETING_VERSION="$MARKETING_VERSION" \
   CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" \
   OTHER_SWIFT_FLAGS='$(inherited) -DIPADN_PLUS' \
@@ -89,17 +150,51 @@ fi
 STAGE="$(mktemp -d)"
 mkdir -p "$STAGE/Payload"
 cp -R "$APP" "$STAGE/Payload/IPADN+.app"
-PLIST="$STAGE/Payload/IPADN+.app/Info.plist"
+APPDIR="$STAGE/Payload/IPADN+.app"
+PLIST="$APPDIR/Info.plist"
+
+# Safety net: never ship extensions, even if a future pbxproj change re-embeds one.
+rm -rf "$APPDIR/PlugIns" "$APPDIR/Watch" "$APPDIR/AppClips" "$APPDIR/Extensions"
+find "$APPDIR" -name '*.appex' -prune -exec rm -rf {} +
+
 set_or_add() {
     local key="$1" kind="$2" value="$3"
     /usr/libexec/PlistBuddy -c "Set :$key $value" "$PLIST" 2>/dev/null \
       || /usr/libexec/PlistBuddy -c "Add :$key $kind $value" "$PLIST"
+}
+delete_key() {
+    /usr/libexec/PlistBuddy -c "Delete :$1" "$PLIST" 2>/dev/null || true
 }
 set_or_add CFBundleDisplayName string 'IPADN+'
 set_or_add CFBundleName string 'IPADN+'
 set_or_add CFBundleIdentifier string com.oblivion.ipadn-plus
 set_or_add UIFileSharingEnabled bool true
 set_or_add LSSupportsOpeningDocumentsInPlace bool true
+delete_key NSSupportsLiveActivities
+delete_key NSSupportsLiveActivitiesFrequentUpdates
+
+# Confirm the IPA is sideload-safe before zipping.
+python3 - <<PY
+import pathlib, plistlib, sys
+app = pathlib.Path("$APPDIR")
+info = plistlib.loads((app / "Info.plist").read_bytes())
+errors = []
+exe = info.get("CFBundleExecutable")
+if not exe or not (app / exe).is_file():
+    errors.append(f"CFBundleExecutable {exe!r} missing inside the app bundle")
+if info.get("CFBundleIdentifier") != "com.oblivion.ipadn-plus":
+    errors.append(f"unexpected bundle id {info.get('CFBundleIdentifier')!r}")
+if info.get("NSSupportsLiveActivities") or info.get("NSSupportsLiveActivitiesFrequentUpdates"):
+    errors.append("Live Activity Info.plist keys were not stripped")
+appex = list(app.rglob("*.appex"))
+plugins = app / "PlugIns"
+if appex or plugins.exists():
+    errors.append(f"app extensions still present: appex={appex} plugins={plugins.exists()}")
+if errors:
+    print("IPA validation failed:", *errors, sep="\n  ", file=sys.stderr)
+    sys.exit(1)
+print("IPA validation ok: no PlugIns, bundle id com.oblivion.ipadn-plus, executable", exe)
+PY
 
 mkdir -p "$(dirname "$OUT")"
 rm -f "$OUT"

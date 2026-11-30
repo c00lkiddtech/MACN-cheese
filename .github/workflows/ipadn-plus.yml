@@ -36,14 +36,16 @@ jobs:
           if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
             VER="${GITHUB_REF_NAME#v}"
           else
-            VER="0.3.0"
+            VER="0.4.1"
           fi
           export MARKETING_VERSION="$VER"
           case "$VER" in
             0.1.0) export CURRENT_PROJECT_VERSION=1 ;;
             0.2.0) export CURRENT_PROJECT_VERSION=2 ;;
             0.3.0) export CURRENT_PROJECT_VERSION=3 ;;
-            *) export CURRENT_PROJECT_VERSION=3 ;;
+            0.4.0) export CURRENT_PROJECT_VERSION=4 ;;
+            0.4.1) export CURRENT_PROJECT_VERSION=41 ;;
+            *) export CURRENT_PROJECT_VERSION=41 ;;
           esac
           export IPA_OUTPUT="$PWD/iPadn-iOS/build/IPADN+-${VER}-unsigned.ipa"
           bash iPadn-iOS/scripts/build_ipadn_plus_ipa.sh
