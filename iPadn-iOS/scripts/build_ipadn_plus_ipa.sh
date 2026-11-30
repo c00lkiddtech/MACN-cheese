@@ -12,11 +12,15 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 IOS="$ROOT/iPadn-iOS"
 DERIVED="${DERIVED_DATA_PATH:-$IOS/build/DerivedData-ipadnplus}"
-OUT="${IPA_OUTPUT:-$IOS/build/IPADN+-0.4.1-unsigned.ipa}"
-MARKETING_VERSION="${MARKETING_VERSION:-0.4.1}"
-CURRENT_PROJECT_VERSION="${CURRENT_PROJECT_VERSION:-41}"
+OUT="${IPA_OUTPUT:-$IOS/build/IPADN+-0.4.2-unsigned.ipa}"
+MARKETING_VERSION="${MARKETING_VERSION:-0.4.2}"
+CURRENT_PROJECT_VERSION="${CURRENT_PROJECT_VERSION:-42}"
 
 cd "$IOS"
+
+# In-process macn-play for the Android tab (iOS cannot spawn a helper).
+PLAY_LIB="${PLAY_LIB:-$IOS/build/playhelper/libmacn_play.a}"
+bash "$IOS/scripts/build_play_helper_ios.sh" "$PLAY_LIB"
 
 # Copy committed SAP runtime resources into the app tree (offline).
 python3 "$IOS/scripts/assemble_runtime.py"
@@ -133,6 +137,7 @@ xcodebuild -project iPadn.xcodeproj -target iPadn -configuration Release \
   MARKETING_VERSION="$MARKETING_VERSION" \
   CURRENT_PROJECT_VERSION="$CURRENT_PROJECT_VERSION" \
   OTHER_SWIFT_FLAGS='$(inherited) -DIPADN_PLUS' \
+  OTHER_LDFLAGS='$(inherited) -force_load '"$PLAY_LIB"' -framework Security -framework SystemConfiguration' \
   INFOPLIST_KEY_CFBundleDisplayName='IPADN+' \
   INFOPLIST_KEY_CFBundleName='IPADN+' \
   INFOPLIST_KEY_UIFileSharingEnabled=YES \

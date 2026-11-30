@@ -4478,7 +4478,7 @@ checksum = "9aec5da331524158c6d1a4ac0ab1541149c0b9505fde06423b02f5ef0106b9f0"
 
 [[package]]
 name = "winn-lince"
-version = "0.4.1"
+version = "0.4.2"
 dependencies = [
  "dirs 6.0.0",
  "keyring",

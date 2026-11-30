@@ -304,7 +304,7 @@ struct RootView: View {
     /// 应用包 sits between 下载 and 已购, and only exists while 专业模式 is on.
     private var destinations: [Destination] {
         var list: [Destination] = [searchDestination, downloadsDestination]
-        if MacPort.isMac && sizeClass == .regular { list.append(androidDestination) }
+        if (MacPort.isMac && sizeClass == .regular) || MacPort.isIPADNPlus { list.append(androidDestination) }
         if store.settings.proMode {
             list.append(packagesDestination)
         }

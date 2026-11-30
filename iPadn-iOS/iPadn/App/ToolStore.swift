@@ -296,7 +296,7 @@ final class ToolStore: ObservableObject {
     let accountNav = AccountNavigation()
     var tabOrder: [TabID] {
         var order: [TabID] = [.search, .downloads]
-        if MacPort.isMac { order.append(.android) }
+        if MacPort.isMac || MacPort.isIPADNPlus { order.append(.android) }
         if settings.proMode { order.append(.packages) }
         order.append(contentsOf: [.purchased, .accounts])
         return order

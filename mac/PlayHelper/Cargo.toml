@@ -11,12 +11,24 @@ publish = false
 [dependencies]
 gpapi = { path = "../Vendor/rs-google-play/gpapi" }
 googleplay-protobuf = { path = "../Vendor/rs-google-play/googleplay-protobuf" }
-tokio = { version = "1", features = ["rt", "macros", "time"] }
-reqwest = { version = "0.13", default-features = false, features = ["native-tls-no-alpn"] }
+tokio = { version = "1", features = ["rt", "macros", "time", "net", "io-util"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 regex = "1"
 zip = { version = "8", default-features = false, features = ["deflate"] }
+# Native split-APK merge + APK Signature Scheme v2 (used on iOS, and as a fallback
+# when Java/APKEditor isn't available).
+rsa = { version = "0.9", features = ["pem", "std", "sha2"] }
+sha2 = "0.10"
+rcgen = "0.13"
+rand = "0.8"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+
+[target.'cfg(not(target_os = "ios"))'.dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["native-tls-no-alpn"] }
+
+[target.'cfg(target_os = "ios")'.dependencies]
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 
 # Make gpapi use the vendored protobuf crate too (one copy of the Play types, fully offline-vendored).
 [patch.crates-io]
@@ -28,5 +40,14 @@ opt-level = 3
 lto = "thin"
 strip = true
 codegen-units = 4
+
+[lib]
+name = "macn_play"
+path = "src/lib.rs"
+crate-type = ["rlib", "staticlib"]
+
+[[bin]]
+name = "macn-play"
+path = "src/main.rs"
 
 [workspace]

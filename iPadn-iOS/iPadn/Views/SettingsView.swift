@@ -395,7 +395,25 @@ struct SettingsView: View {
                     }
                 Link("项目与更新", destination: SupportLinks.releases)
             }
-            #if targetEnvironment(macCatalyst)
+            #if IPADN_PLUS
+            Section {
+                Link(destination: SupportLinks.repository) { Label("IPADN+ on GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
+                Link(destination: SupportLinks.releases) { Label("Releases & Downloads", systemImage: "shippingbox") }
+                Link(destination: SupportLinks.issues) { Label("Report a Bug", systemImage: "ladybug") }
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Link(destination: SupportLinks.upstream) {
+                        Text(verbatim: "Credits: based on iPadn by mengangs (github.com/mengangs/ipadn), GPL-2.0-or-later.")
+                    }
+                    Text(verbatim: "IPADN+ is licensed GPL-3.0-or-later because it includes macn-play in-process (Aurora Store device profiles).")
+                    Link(destination: URL(string: "https://github.com/EFForg/apkeep")!) {
+                        Text(verbatim: "Android downloads: apkeep by William Budington / Electronic Frontier Foundation (github.com/EFForg/apkeep), MIT, and its rs-google-play library (github.com/EFForg/rs-google-play), MIT. Device profiles from Aurora Store (AuroraOSS), GPL-3.0-or-later.")
+                    }
+                    Text(verbatim: "APK merging: built-in macn-play merger (APKEditor-like) and APK Signature Scheme v2 signer. Nothing is installed; files are saved to the Files app.")
+                }
+                .font(.footnote).foregroundStyle(.secondary)
+            }
+            #elseif targetEnvironment(macCatalyst)
             Section {
                 Link(destination: SupportLinks.repository) { Label("MACN-cheese on GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
                 Link(destination: SupportLinks.releases) { Label("Releases & Downloads", systemImage: "shippingbox") }

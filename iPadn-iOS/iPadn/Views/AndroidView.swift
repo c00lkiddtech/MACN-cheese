@@ -1,13 +1,20 @@
 // MACN-cheese: Android tab. Downloads free Google Play apps (base + split APKs)
-// through the bundled `macn-play` helper (see Services/PlayHelperClient.swift).
-// Anonymous Aurora OSS sessions only; no personal Google account is used.
+// through `macn-play` (see Services/PlayHelperClient.swift). On the Mac app the
+// helper is a child process; on IPADN+ it is linked in-process (iOS cannot
+// spawn helpers). Anonymous Aurora OSS sessions only; no personal Google
+// account is used. Files are saved to the export folder (Files app on IPADN+);
+// nothing is installed.
 import SwiftUI
 import UniformTypeIdentifiers
 
 @MainActor
 final class AndroidModel: ObservableObject {
     static let shared = AndroidModel()
+    #if canImport(Security)
+    let client = PlayHelperClient(sessions: PlayKeychainSessionStore())
+    #else
     let client = PlayHelperClient(sessions: InMemoryPlaySessionStore())
+    #endif
 
     @Published var query = ""
     @Published var app: PlayApp?
@@ -21,7 +28,13 @@ final class AndroidModel: ObservableObject {
     @Published var error: String?
     private var task: Task<Void, Never>?
 
-    var helperMissing: Bool { client.executable == nil }
+    var helperMissing: Bool {
+        #if IPADN_PLUS
+        false
+        #else
+        client.executable == nil
+        #endif
+    }
 
     func lookUp() {
         let text = query.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -6,7 +6,9 @@ It's built from iPadn's SwiftUI source as a Mac Catalyst app (Apple Silicon, mac
 
 This repository is also the home of **WINN** (Windows) and **LINCE** (Linux), a shared Tauri 2 companion in [`desktop/`](desktop/), and **IPADN+**, an iOS / iPadOS build of the same Swift app.
 
-> MACN-cheese is an unofficial port and isn't affiliated with iPadn or Apple. Credit for the app goes to mengangs and the iPadn contributors. Licensed GPL-2.0, same as upstream (see [LICENSE](LICENSE)). The original READMEs are kept in [`docs/UPSTREAM_README_EN.md`](docs/UPSTREAM_README_EN.md) and [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md).
+> MACN-cheese is an unofficial port and isn't affiliated with iPadn or Apple. Credit for the app goes to mengangs and the iPadn contributors. The original READMEs are kept in [`docs/UPSTREAM_README_EN.md`](docs/UPSTREAM_README_EN.md) and [`docs/UPSTREAM_README.md`](docs/UPSTREAM_README.md).
+>
+> **Licenses:** Upstream iPadn is [GPL-2.0-or-later](LICENSE). MACN-cheese, WINN and LINCE stay under GPL-2.0-or-later and run the Play helper `macn-play` as a separate process (`macn-play` itself is GPL-3.0-or-later). **IPADN+ is licensed [GPL-3.0-or-later](iPadn-iOS/LICENSE-IPADN-PLUS.txt)** because iOS cannot spawn that helper, so IPADN+ links `macn-play` in-process, including Aurora Store device profiles.
 
 ## Platforms
 
@@ -43,7 +45,9 @@ Source and build notes for WINN and LINCE are in [`desktop/README.md`](desktop/R
 
 Get `IPADN+-<version>-unsigned.ipa` from [Releases](https://github.com/c00lkiddtech/MACN-cheese/releases) and sideload it with [Feather](https://github.com/khcrysalis/Feather) or [SideStore](https://sidestore.io). The IPA is unsigned, so you'll sign it in the sideload tool with your own certificate.
 
-IPADN+ is a rebrand of this same iPadn-based app. It never installs apps (no itms-services, OTA, or native install). Finished `.ipa` files are saved to the Files app under On My iPhone / On My iPad › IPADN+. TestFlight is omitted (its closed AppleAuth module isn't in this tree). The Android tab is Mac-only here, because merging APKs needs Java. FairPlay / other DRM is never stripped.
+IPADN+ is a rebrand of this same iPadn-based app. It never installs apps (no itms-services, OTA, or native install). Finished files are saved to the Files app under On My iPhone / On My iPad › IPADN+. TestFlight is omitted (its closed AppleAuth module isn't in this tree). FairPlay / other DRM is never stripped.
+
+The **Android** tab is included on IPADN+. It signs into an anonymous Aurora Store session, searches the Play Store catalog, and downloads free apps. The Play client is the same `macn-play` Rust core, cross-compiled for `aarch64-apple-ios` and called in-process over FFI (iOS can't start a helper process). Split packages are merged into one `.apk` in Rust (APKEditor-like overlay of unique split entries, then zipaligned and signed with APK Signature Scheme v2 using a local debug key). There is no Java on iOS. If a merge isn't possible, a `.apks` bundle is saved instead and the app tells you so. Nothing is installed.
 
 To rebuild the IPA on a machine with Xcode 26, or via GitHub Actions (`ipadn-plus.yml` on `macos-26`):
 
@@ -94,7 +98,7 @@ Notes:
 
 ## Android (Google Play) downloads
 
-The **Android** tab downloads free Google Play apps: paste a package name (`com.example.app`) or a Play Store link, or search, then press **Download**. By default you get **one installable `.apk`**: base and split APKs are merged with APKEditor, then zipaligned and signed with a local debug key (created once in `~/Library/Application Support/MACN-cheese/android-debug.jks`) by uber-apk-signer. Merging needs Java (`brew install openjdk`); on Macs with SIP/AMFI off, a small bundled shim (`mac/Tools/jitfix`) works around the JDK-8326663 HotSpot crash. `.apks`, `.xapk` and a folder of split APKs are still available, and **Convert .apks / .xapk to .apk…** merges files you already have (or run `macn-play merge file.apks`). Because the merged APK is re-signed, it can't update a copy installed from Google Play; uninstall that first. It uses the bundled `macn-play` helper (`mac/PlayHelper`, Rust, built by `mac/scripts/build_play_helper.sh`) with anonymous sessions only.
+The **Android** tab downloads free Google Play apps: paste a package name (`com.example.app`) or a Play Store link, or search, then press **Download**. By default you get **one installable `.apk`**. On MACN-cheese, WINN and LINCE the helper is a child process: base and split APKs are merged with APKEditor, then zipaligned and signed with a local debug key (created once in `~/Library/Application Support/MACN-cheese/android-debug.jks` on the Mac) by uber-apk-signer. Merging that way needs Java (`brew install openjdk`); on Macs with SIP/AMFI off, a small bundled shim (`mac/Tools/jitfix`) works around the JDK-8326663 HotSpot crash. On IPADN+ the same helper is linked in-process and uses a built-in Rust merger and APK Signature Scheme v2 signer (no Java); the debug key is stored in the app's Application Support folder. If a native merge isn't possible, a `.apks` bundle is saved instead. `.apks`, `.xapk` and a folder of split APKs are still available, and **Convert .apks / .xapk to .apk…** merges files you already have (or run `macn-play merge file.apks` on desktop). Because the merged APK is re-signed, it can't update a copy installed from Google Play; uninstall that first. Anonymous Aurora sessions only.
 
 Nothing gets installed on the Mac: finished `.ipa`, `.pkg` and `.apk` files are saved to `~/Desktop` by default (Settings › Downloads › Mac to change it). WINN and LINCE use the same helper, as a separate process, and save to Downloads or Desktop.
 

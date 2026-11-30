@@ -38,3 +38,6 @@ signing.json
 # IPADN+ unsigned IPA build output
 /iPadn-iOS/build/
 *.ipadnplus.bak
+
+# macn-play local cargo output
+/mac/PlayHelper/target/

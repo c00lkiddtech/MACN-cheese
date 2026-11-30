@@ -9,6 +9,17 @@
 // Pure Foundation + POSIX so it also type-checks on Linux (see APPLY.md).
 
 import Foundation
+
+#if IPADN_PLUS
+private typealias MacnPlayEmitCB = @convention(c) (UnsafePointer<CChar>?, UnsafeMutableRawPointer?) -> Void
+
+@_silgen_name("macn_play_run")
+private func macn_play_run(_ argv: UnsafePointer<CChar>?, _ env: UnsafePointer<CChar>?, _ cb: MacnPlayEmitCB?, _ ctx: UnsafeMutableRawPointer?) -> Int32
+
+@_silgen_name("macn_play_cancel")
+private func macn_play_cancel()
+#endif
+
 #if canImport(Darwin)
 import Darwin
 #elseif canImport(Glibc)
@@ -66,7 +77,12 @@ enum PlayPackageFormat: String, CaseIterable, Identifiable, Sendable {
     }
     var footnote: String {
         switch self {
-        case .auto: return "One installable .apk: split APKs are merged with APKEditor and signed with a local debug key (needs Java)."
+        case .auto:
+            #if IPADN_PLUS
+            return "One installable .apk: split APKs are merged and signed in the app (no Java). If a merge isn't possible, a .apks bundle is saved instead."
+            #else
+            return "One installable .apk: split APKs are merged with APKEditor and signed with a local debug key (needs Java)."
+            #endif
         case .apks: return "Base and split APKs in one archive. Install with SAI or `adb install-multiple`."
         case .xapk: return "Base and split APKs plus a manifest, for APKPure-style installers."
         case .folder: return "The raw base and split APKs side by side."
@@ -125,6 +141,44 @@ final class InMemoryPlaySessionStore: PlaySessionStoring, @unchecked Sendable {
     func save(email: String, token: String) { value = (email, token) }
     func clear() { value = nil }
 }
+
+#if canImport(Security)
+import Security
+
+/// Generic-password item with no access group, so a free developer certificate can use it.
+final class PlayKeychainSessionStore: PlaySessionStoring, @unchecked Sendable {
+    private var service: String { (Bundle.main.bundleIdentifier ?? "com.oblivion.ipadn-plus") + ".play-session" }
+    private func query() -> [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword,
+         kSecAttrService as String: service,
+         kSecAttrAccount as String: "aurora-anonymous"]
+    }
+    func load() -> (email: String, token: String)? {
+        var request = query()
+        request[kSecReturnData as String] = true
+        request[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(request as CFDictionary, &result) == errSecSuccess,
+              let data = result as? Data,
+              let obj = try? JSONSerialization.jsonObject(with: data) as? [String: String],
+              let email = obj["email"], let token = obj["token"] else { return nil }
+        return (email, token)
+    }
+    func save(email: String, token: String) {
+        let data = (try? JSONSerialization.data(withJSONObject: ["email": email, "token": token])) ?? Data()
+        let attributes: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        ]
+        let status = SecItemUpdate(query() as CFDictionary, attributes as CFDictionary)
+        if status == errSecItemNotFound {
+            var item = query(); attributes.forEach { item[$0.key] = $0.value }
+            _ = SecItemAdd(item as CFDictionary, nil)
+        }
+    }
+    func clear() { _ = SecItemDelete(query() as CFDictionary) }
+}
+#endif
 
 // MARK: - Events
 
@@ -254,8 +308,12 @@ final class PlayHelperClient: @unchecked Sendable {
     }
 
     func cancelAll() {
+        #if IPADN_PLUS
+        macn_play_cancel()
+        #else
         lock.lock(); let pids = running; lock.unlock()
         for pid in pids { kill(pid, SIGTERM) }
+        #endif
     }
 
     // MARK: Process plumbing
@@ -274,7 +332,6 @@ final class PlayHelperClient: @unchecked Sendable {
     /// Stores any session the helper dispensed; throws the helper's error event.
     @discardableResult
     func run(_ arguments: [String], onEvent: (@Sendable (PlayEvent) -> Void)? = nil) async throws -> [PlayEvent] {
-        guard let executable else { throw PlayHelperError(kind: "missingHelper", message: "macn-play not found") }
         var env = ProcessInfo.processInfo.environment
         env["MACN_PLAY_EMAIL"] = nil
         env["MACN_PLAY_AUTH_TOKEN"] = nil
@@ -282,8 +339,44 @@ final class PlayHelperClient: @unchecked Sendable {
             env["MACN_PLAY_EMAIL"] = s.email
             env["MACN_PLAY_AUTH_TOKEN"] = s.token
         }
+        #if IPADN_PLUS
+        if let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first {
+            let dir = support.appendingPathComponent("MACN-cheese", isDirectory: true)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            env["MACN_PLAY_KEYSTORE"] = dir.appendingPathComponent("android-debug.pem").path
+        }
+        #endif
         let sessions = self.sessions
         let environment = env
+        #if IPADN_PLUS
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (cont: CheckedContinuation<[PlayEvent], Error>) in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    do {
+                        let (events, status) = try Self.runInProcess(arguments: arguments, environment: environment, onEvent: { event in
+                            if event.name == "session", let e = event.string("email"), let t = event.string("authToken") {
+                                sessions.save(email: e, token: t)
+                            }
+                            onEvent?(event)
+                        })
+                        if let err = events.last(where: { $0.name == "error" }) {
+                            if err.string("kind") == "auth" { sessions.clear() }
+                            throw PlayHelperError(kind: err.string("kind") ?? "other", message: err.string("message") ?? "Unknown error")
+                        }
+                        guard status == 0 else {
+                            throw PlayHelperError(kind: "other", message: "macn-play exited with status \(status)")
+                        }
+                        cont.resume(returning: events)
+                    } catch {
+                        cont.resume(throwing: error)
+                    }
+                }
+            }
+        } onCancel: {
+            macn_play_cancel()
+        }
+        #else
+        guard let executable else { throw PlayHelperError(kind: "missingHelper", message: "macn-play not found") }
         let pidBox = PidBox()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (cont: CheckedContinuation<[PlayEvent], Error>) in
@@ -315,7 +408,42 @@ final class PlayHelperClient: @unchecked Sendable {
         } onCancel: {
             pidBox.cancel()
         }
+        #endif
     }
+
+    #if IPADN_PLUS
+    /// In-process entry used on iOS (no helper subprocess).
+    static func runInProcess(arguments: [String], environment: [String: String],
+                             onEvent: @escaping (PlayEvent) -> Void) throws -> ([PlayEvent], Int32) {
+        let argvData = try JSONSerialization.data(withJSONObject: arguments)
+        let argv = String(data: argvData, encoding: .utf8) ?? "[]"
+        var envObj: [String: String] = [:]
+        for key in ["MACN_PLAY_EMAIL", "MACN_PLAY_AUTH_TOKEN", "MACN_PLAY_DEVICE", "MACN_PLAY_LOCALE", "MACN_PLAY_TIMEZONE", "MACN_PLAY_KEYSTORE"] {
+            if let v = environment[key], !v.isEmpty { envObj[key] = v }
+        }
+        let envData = try JSONSerialization.data(withJSONObject: envObj)
+        let env = String(data: envData, encoding: .utf8) ?? "{}"
+        final class CollectBox {
+            var events: [PlayEvent] = []
+            let onEvent: (PlayEvent) -> Void
+            init(_ onEvent: @escaping (PlayEvent) -> Void) { self.onEvent = onEvent }
+        }
+        let box = CollectBox(onEvent)
+        let status = argv.withCString { argvPtr in
+            env.withCString { envPtr in
+                macn_play_run(argvPtr, envPtr, { line, ctx in
+                    guard let line, let ctx else { return }
+                    let raw = String(cString: line)
+                    guard let data = raw.data(using: .utf8), let event = PlayEvent.parse(data) else { return }
+                    let box = Unmanaged<CollectBox>.fromOpaque(ctx).takeUnretainedValue()
+                    box.events.append(event)
+                    box.onEvent(event)
+                }, Unmanaged.passUnretained(box).toOpaque())
+            }
+        }
+        return (box.events, status)
+    }
+    #endif
 
     private func track(_ pid: pid_t, _ add: Bool) {
         lock.lock(); defer { lock.unlock() }

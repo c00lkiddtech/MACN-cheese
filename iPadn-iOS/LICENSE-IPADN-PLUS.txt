@@ -1,0 +1,28 @@
+IPADN+ license
+==============
+
+IPADN+ (the iOS / iPadOS app in this tree, built with -DIPADN_PLUS) is
+licensed under the GNU General Public License version 3 or later.
+
+Why this differs from the rest of the repository
+------------------------------------------------
+
+Upstream iPadn is licensed GPL-2.0-or-later, so later versions of the
+GPL may be used. MACN-cheese (macOS), WINN (Windows) and LINCE (Linux)
+remain licensed under GPL-2.0-or-later. They talk to the Google Play
+helper `macn-play` as a separate process, so the helper's license stays
+with the helper.
+
+IPADN+ cannot spawn helper processes on iOS. It therefore links
+`macn-play` in-process (a static library / FFI). `macn-play` is
+GPL-3.0-or-later because it embeds Aurora Store / CalyxOS device
+profiles (AuroraOSS, GPL-3.0-or-later). A work that statically links
+GPL-3 code must itself be GPL-3.0-or-later.
+
+The combined IPADN+ binary is therefore distributed under
+GPL-3.0-or-later. A copy of the GNU GPL version 3 is in
+COPYING.GPL-3.0 in this directory (or at https://www.gnu.org/licenses/gpl-3.0.html).
+
+Credits for iPadn, apkeep, rs-google-play, Aurora Store, APKEditor,
+and uber-apk-signer are unchanged; see the root README and
+THIRD_PARTY_NOTICES.md.
