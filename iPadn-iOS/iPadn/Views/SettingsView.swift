@@ -395,51 +395,7 @@ struct SettingsView: View {
                     }
                 Link("项目与更新", destination: SupportLinks.releases)
             }
-            #if IPADN_PLUS
-            Section {
-                Link(destination: SupportLinks.repository) { Label("IPADN+ on GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
-                Link(destination: SupportLinks.releases) { Label("Releases & Downloads", systemImage: "shippingbox") }
-                Link(destination: SupportLinks.issues) { Label("Report a Bug", systemImage: "ladybug") }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Link(destination: SupportLinks.upstream) {
-                        Text(verbatim: "Credits: based on iPadn by mengangs (github.com/mengangs/ipadn), GPL-2.0-or-later.")
-                    }
-                    Text(verbatim: "IPADN+ is licensed GPL-3.0-or-later because it includes macn-play in-process (Aurora Store device profiles).")
-                    Link(destination: URL(string: "https://github.com/EFForg/apkeep")!) {
-                        Text(verbatim: "Android downloads: apkeep by William Budington / Electronic Frontier Foundation (github.com/EFForg/apkeep), MIT, and its rs-google-play library (github.com/EFForg/rs-google-play), MIT. Device profiles from Aurora Store (AuroraOSS), GPL-3.0-or-later.")
-                    }
-                    Text(verbatim: "APK merging: built-in macn-play merger (APKEditor-like) and APK Signature Scheme v2 signer. Nothing is installed; files are saved to the Files app.")
-                }
-                .font(.footnote).foregroundStyle(.secondary)
-            }
-            #elseif targetEnvironment(macCatalyst)
-            Section {
-                Link(destination: SupportLinks.repository) { Label("MACN-cheese on GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
-                Link(destination: SupportLinks.releases) { Label("Releases & Downloads", systemImage: "shippingbox") }
-                Link(destination: SupportLinks.issues) { Label("Report a Bug", systemImage: "ladybug") }
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Link(destination: SupportLinks.upstream) {
-                        Text(verbatim: "Credits: based on iPadn by mengangs (github.com/mengangs/ipadn), GPL-2.0.")
-                    }
-                    Link(destination: URL(string: "https://github.com/EFForg/apkeep")!) {
-                        Text(verbatim: "Android downloads: apkeep by William Budington / Electronic Frontier Foundation (github.com/EFForg/apkeep), MIT, and its rs-google-play library (github.com/EFForg/rs-google-play), MIT. Device profiles from Aurora Store (AuroraOSS), GPL-3.0-or-later.")
-                    }
-                    Link(destination: URL(string: "https://github.com/REAndroid/APKEditor")!) {
-                        Text(verbatim: "APK merging: APKEditor by REAndroid (github.com/REAndroid/APKEditor), Apache-2.0. APK signing: uber-apk-signer by Patrick Favre-Bulle (github.com/patrickfav/uber-apk-signer), Apache-2.0.")
-                    }
-                }
-                .font(.footnote).foregroundStyle(.secondary)
-            }
-            #else
-            Section {
-                NavigationLink(value: AccountRoute.support) { SupportRow() }
-                    .accessibilityIdentifier("settings.support")
-                Link(destination: SupportLinks.telegram) { TelegramChannelRow() }
-                    .accessibilityIdentifier("settings.telegram")
-            }
-            #endif
+            SettingsSupportAndCreditsSection()
             }
         }
         .compatibleOnChange(of: store.settings.directTranslation) { on in
@@ -646,6 +602,56 @@ enum SourceCheckState: Equatable {
 }
 
 /// One line under a version source: whether it answered, and how.
+struct SettingsSupportAndCreditsSection: View {
+    var body: some View {
+        #if IPADN_PLUS
+        Section {
+            Link(destination: SupportLinks.repository) { Label("IPADN+ on GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
+            Link(destination: SupportLinks.releases) { Label("Releases & Downloads", systemImage: "shippingbox") }
+            Link(destination: SupportLinks.issues) { Label("Report a Bug", systemImage: "ladybug") }
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Link(destination: SupportLinks.upstream) {
+                    Text(verbatim: "Credits: based on iPadn by mengangs (github.com/mengangs/ipadn), GPL-2.0-or-later.")
+                }
+                Text(verbatim: "IPADN+ is licensed GPL-3.0-or-later because it includes macn-play in-process (Aurora Store device profiles).")
+                Link(destination: URL(string: "https://github.com/EFForg/apkeep")!) {
+                    Text(verbatim: "Android downloads: apkeep by William Budington / Electronic Frontier Foundation (github.com/EFForg/apkeep), MIT, and its rs-google-play library (github.com/EFForg/rs-google-play), MIT. Device profiles from Aurora Store (AuroraOSS), GPL-3.0-or-later.")
+                }
+                Text(verbatim: "APK merging: built-in macn-play merger (APKEditor-like) and APK Signature Scheme v2 signer. Nothing is installed; files are saved to the Files app.")
+            }
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+        #elseif targetEnvironment(macCatalyst)
+        Section {
+            Link(destination: SupportLinks.repository) { Label("MACN-cheese on GitHub", systemImage: "chevron.left.forwardslash.chevron.right") }
+            Link(destination: SupportLinks.releases) { Label("Releases & Downloads", systemImage: "shippingbox") }
+            Link(destination: SupportLinks.issues) { Label("Report a Bug", systemImage: "ladybug") }
+        } footer: {
+            VStack(alignment: .leading, spacing: 4) {
+                Link(destination: SupportLinks.upstream) {
+                    Text(verbatim: "Credits: based on iPadn by mengangs (github.com/mengangs/ipadn), GPL-2.0.")
+                }
+                Link(destination: URL(string: "https://github.com/EFForg/apkeep")!) {
+                    Text(verbatim: "Android downloads: apkeep by William Budington / Electronic Frontier Foundation (github.com/EFForg/apkeep), MIT, and its rs-google-play library (github.com/EFForg/rs-google-play), MIT. Device profiles from Aurora Store (AuroraOSS), GPL-3.0-or-later.")
+                }
+                Link(destination: URL(string: "https://github.com/REAndroid/APKEditor")!) {
+                    Text(verbatim: "APK merging: APKEditor by REAndroid (github.com/REAndroid/APKEditor), Apache-2.0. APK signing: uber-apk-signer by Patrick Favre-Bulle (github.com/patrickfav/uber-apk-signer), Apache-2.0.")
+                }
+            }
+            .font(.footnote).foregroundStyle(.secondary)
+        }
+        #else
+        Section {
+            NavigationLink(value: AccountRoute.support) { SupportRow() }
+                .accessibilityIdentifier("settings.support")
+            Link(destination: SupportLinks.telegram) { TelegramChannelRow() }
+                .accessibilityIdentifier("settings.telegram")
+        }
+        #endif
+    }
+}
+
 struct SourceCheckLabel: View {
     let state: SourceCheckState
     var body: some View {

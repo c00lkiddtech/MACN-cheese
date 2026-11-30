@@ -29,6 +29,9 @@ if [[ ! -f "$LIB" ]]; then
 fi
 mkdir -p "$(dirname "$OUT")"
 cp "$LIB" "$OUT"
-# Keep a copy of rustc metadata for the IPA build log.
+# Drop debug symbols so force-loading the archive doesn't balloon the IPA.
+if command -v xcrun >/dev/null 2>&1; then
+    xcrun strip -S "$OUT" 2>/dev/null || true
+fi
 rustc --version > "$(dirname "$OUT")/rustc.version"
 echo "built $OUT ($(wc -c < "$OUT") bytes)"
